@@ -11,7 +11,13 @@
 		aiChatPanel = document.createElement('div');
 		aiChatPanel.id = 'aiChatPanel';
 		aiChatPanel.className = 'ai-chat-panel hidden';
+		
+		// Restore saved width
+		const savedWidth = localStorage.getItem('ai_chat_width') || '420';
+		aiChatPanel.style.width = savedWidth + 'px';
+		
 		aiChatPanel.innerHTML = `
+			<div class="ai-chat-resizer"></div>
 			<div class="ai-chat-header">
 				<div class="ai-chat-title">
 					<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -99,6 +105,45 @@
 		
 		document.body.appendChild(aiChatPanel);
 		attachAiChatEvents();
+		attachResizeHandler();
+	}
+	
+	// Handle panel resizing
+	function attachResizeHandler() {
+		const resizer = document.querySelector('.ai-chat-resizer');
+		if (!resizer) return;
+		
+		let isResizing = false;
+		let startX = 0;
+		let startWidth = 0;
+		
+		resizer.addEventListener('mousedown', (e) => {
+			isResizing = true;
+			startX = e.clientX;
+			startWidth = aiChatPanel.offsetWidth;
+			document.body.style.cursor = 'ew-resize';
+			document.body.style.userSelect = 'none';
+			e.preventDefault();
+		});
+		
+		document.addEventListener('mousemove', (e) => {
+			if (!isResizing) return;
+			
+			const diff = startX - e.clientX;
+			const newWidth = Math.max(300, Math.min(800, startWidth + diff));
+			aiChatPanel.style.width = newWidth + 'px';
+		});
+		
+		document.addEventListener('mouseup', () => {
+			if (isResizing) {
+				isResizing = false;
+				document.body.style.cursor = '';
+				document.body.style.userSelect = '';
+				
+				// Save width
+				localStorage.setItem('ai_chat_width', aiChatPanel.offsetWidth);
+			}
+		});
 	}
 	
 	// Attach event listeners
@@ -178,6 +223,12 @@
 		
 		if (!message || isAiResponding) return;
 		
+		console.log('[AI Chat] 📤 Sending message:', {
+			message: message,
+			timestamp: new Date().toISOString(),
+			messageLength: message.length
+		});
+		
 		// Add user message
 		addMessage('user', message);
 		input.value = '';
@@ -185,14 +236,31 @@
 		
 		// Get context
 		const context = getCurrentContext();
+		console.log('[AI Chat] 📎 Context:', {
+			file: context.file,
+			language: context.language,
+			hasSelection: !!context.selection,
+			hasContent: !!context.content,
+			selectionLength: context.selection?.length || 0,
+			contentLength: context.content?.length || 0
+		});
 		
 		// Show typing indicator
 		isAiResponding = true;
 		addTypingIndicator();
 		
+		const startTime = Date.now();
+		
 		try {
 			// Call AI API
 			const response = await callAiApi(message, context);
+			
+			const duration = Date.now() - startTime;
+			console.log('[AI Chat] 📥 Received response:', {
+				responseLength: response.length,
+				duration: `${duration}ms`,
+				timestamp: new Date().toISOString()
+			});
 			
 			// Remove typing indicator
 			removeTypingIndicator();
@@ -200,6 +268,11 @@
 			// Add AI response
 			addMessage('ai', response);
 		} catch (error) {
+			console.error('[AI Chat] ❌ Error:', {
+				error: error.message,
+				stack: error.stack,
+				timestamp: new Date().toISOString()
+			});
 			removeTypingIndicator();
 			addMessage('ai', `Error: ${error.message}. Please check your API settings.`);
 		} finally {
@@ -451,19 +524,179 @@
 	
 	// AI Settings modal
 	function showAiSettings() {
-		// TODO: Implement settings modal for API key, model selection, etc.
-		alert('AI Settings - Coming soon!\n\nConfigure:\n- API Provider (OpenAI, Anthropic, etc.)\n- API Key\n- Model Selection\n- Temperature\n- Max Tokens');
+		const currentKey = localStorage.getItem('ai_api_key') || '';
+		const currentProvider = localStorage.getItem('ai_provider') || 'openai';
+		const currentModel = localStorage.getItem('ai_model') || 'gpt-4o-mini';
+		const currentTemp = localStorage.getItem('ai_temperature') || '0.7';
+		const currentMaxTokens = localStorage.getItem('ai_max_tokens') || '2000';
+		
+		const modal = document.createElement('div');
+		modal.className = 'ai-settings-modal';
+		modal.innerHTML = `
+			<div class="ai-settings-backdrop"></div>
+			<div class="ai-settings-card">
+				<div class="ai-settings-header">
+					<h3>⚙️ AI Settings</h3>
+					<button class="ai-settings-close">×</button>
+				</div>
+				<div class="ai-settings-body">
+					<div class="ai-settings-field">
+						<label>Provider</label>
+						<select id="aiProviderSelect">
+							<option value="arvan" ${currentProvider === 'arvan' ? 'selected' : ''}>Arvan Cloud (Iran) 🇮🇷</option>
+							<option value="openai" ${currentProvider === 'openai' ? 'selected' : ''}>OpenAI</option>
+							<option value="anthropic" ${currentProvider === 'anthropic' ? 'selected' : ''}>Anthropic (Claude)</option>
+						</select>
+					</div>
+					
+					<div class="ai-settings-field" id="arvanApiUrlField" style="display: none;">
+						<label>Arvan API URL</label>
+						<input type="text" id="arvanApiUrl" value="${localStorage.getItem('arvan_api_url') || ''}" placeholder="https://arvancloudai.ir/gateway/models/GPT-4o-mini/YOUR_KEY/v1/chat/completions">
+						<small>Your Arvan Cloud AI endpoint URL</small>
+					</div>
+					
+					<div class="ai-settings-field">
+						<label>Model</label>
+						<select id="aiModelSelect">
+							<optgroup label="OpenAI">
+								<option value="gpt-4o" ${currentModel === 'gpt-4o' ? 'selected' : ''}>GPT-4o (Latest)</option>
+								<option value="gpt-4o-mini" ${currentModel === 'gpt-4o-mini' ? 'selected' : ''}>GPT-4o-mini (Recommended)</option>
+								<option value="gpt-4-turbo" ${currentModel === 'gpt-4-turbo' ? 'selected' : ''}>GPT-4 Turbo</option>
+								<option value="gpt-4" ${currentModel === 'gpt-4' ? 'selected' : ''}>GPT-4</option>
+								<option value="gpt-3.5-turbo" ${currentModel === 'gpt-3.5-turbo' ? 'selected' : ''}>GPT-3.5 Turbo</option>
+							</optgroup>
+							<optgroup label="Anthropic">
+								<option value="claude-3-opus-20240229" ${currentModel === 'claude-3-opus-20240229' ? 'selected' : ''}>Claude 3 Opus</option>
+								<option value="claude-3-sonnet-20240229" ${currentModel === 'claude-3-sonnet-20240229' ? 'selected' : ''}>Claude 3 Sonnet</option>
+								<option value="claude-3-haiku-20240307" ${currentModel === 'claude-3-haiku-20240307' ? 'selected' : ''}>Claude 3 Haiku</option>
+							</optgroup>
+						</select>
+						<small>GPT-4o-mini is fast and cost-effective</small>
+					</div>
+					
+					<div class="ai-settings-field">
+						<label>API Key</label>
+						<input type="password" id="aiApiKeyInput" value="${currentKey}" placeholder="sk-...">
+						<small>Your API key is stored locally and never sent anywhere except the AI provider</small>
+					</div>
+					
+					<div class="ai-settings-field">
+						<label>Temperature (${currentTemp})</label>
+						<input type="range" id="aiTempRange" min="0" max="2" step="0.1" value="${currentTemp}">
+						<small>Lower = more focused, Higher = more creative</small>
+					</div>
+					
+					<div class="ai-settings-field">
+						<label>Max Tokens</label>
+						<input type="number" id="aiMaxTokensInput" min="100" max="4000" step="100" value="${currentMaxTokens}">
+						<small>Maximum response length</small>
+					</div>
+				</div>
+				<div class="ai-settings-footer">
+					<button class="ai-settings-btn ai-settings-cancel">Cancel</button>
+					<button class="ai-settings-btn ai-settings-save">Save Settings</button>
+				</div>
+			</div>
+		`;
+		
+		document.body.appendChild(modal);
+		
+		// Show/hide Arvan URL field based on provider
+		const providerSelect = modal.querySelector('#aiProviderSelect');
+		const arvanUrlField = modal.querySelector('#arvanApiUrlField');
+		
+		function updateProviderFields() {
+			if (providerSelect.value === 'arvan') {
+				arvanUrlField.style.display = 'block';
+			} else {
+				arvanUrlField.style.display = 'none';
+			}
+		}
+		
+		updateProviderFields();
+		providerSelect.addEventListener('change', updateProviderFields);
+		
+		// Update temperature display
+		const tempRange = modal.querySelector('#aiTempRange');
+		const tempLabel = modal.querySelector('label[for="aiTempRange"]');
+		tempRange.addEventListener('input', () => {
+			modal.querySelector('.ai-settings-field label').textContent = `Temperature (${tempRange.value})`;
+		});
+		
+		// Save settings
+		modal.querySelector('.ai-settings-save').addEventListener('click', () => {
+			const provider = modal.querySelector('#aiProviderSelect').value;
+			const model = modal.querySelector('#aiModelSelect').value;
+			const apiKey = modal.querySelector('#aiApiKeyInput').value;
+			const temp = modal.querySelector('#aiTempRange').value;
+			const maxTokens = modal.querySelector('#aiMaxTokensInput').value;
+			const arvanUrl = modal.querySelector('#arvanApiUrl')?.value;
+			
+			// Validate based on provider
+			if (provider === 'arvan') {
+				if (!arvanUrl) {
+					alert('Please enter your Arvan Cloud API URL');
+					return;
+				}
+				if (!apiKey) {
+					alert('Please enter your Arvan Cloud API key');
+					return;
+				}
+			} else {
+				if (!apiKey) {
+					alert('Please enter an API key');
+					return;
+				}
+			}
+			
+			localStorage.setItem('ai_provider', provider);
+			localStorage.setItem('ai_model', model);
+			localStorage.setItem('ai_api_key', apiKey || 'not-needed-for-arvan');
+			localStorage.setItem('ai_temperature', temp);
+			localStorage.setItem('ai_max_tokens', maxTokens);
+			
+			if (provider === 'arvan' && arvanUrl) {
+				localStorage.setItem('arvan_api_url', arvanUrl);
+			}
+			
+			modal.remove();
+			
+			// Show success message
+			const input = document.getElementById('aiChatInput');
+			if (input) {
+				input.placeholder = `✓ Settings saved! Using ${model}`;
+				setTimeout(() => {
+					input.placeholder = 'Ask AI anything... (Ctrl+L to focus)';
+				}, 3000);
+			}
+		});
+		
+		// Cancel
+		modal.querySelector('.ai-settings-cancel').addEventListener('click', () => modal.remove());
+		modal.querySelector('.ai-settings-close').addEventListener('click', () => modal.remove());
+		modal.querySelector('.ai-settings-backdrop').addEventListener('click', () => modal.remove());
 	}
 	
 	// Call AI API (placeholder - integrate with your preferred AI service)
 	async function callAiApi(message, context) {
 		// Get API settings from localStorage
 		const apiKey = localStorage.getItem('ai_api_key');
-		const apiProvider = localStorage.getItem('ai_provider') || 'openai';
-		const model = localStorage.getItem('ai_model') || 'gpt-4';
+		const apiProvider = localStorage.getItem('ai_provider') || 'arvan';
+		const model = localStorage.getItem('ai_model') || 'gpt-4o-mini';
+		const temperature = parseFloat(localStorage.getItem('ai_temperature') || '0.7');
+		const maxTokens = parseInt(localStorage.getItem('ai_max_tokens') || '3000');
+		
+		console.log('[AI Chat] ⚙️ API Settings:', {
+			provider: apiProvider,
+			model: model,
+			temperature: temperature,
+			maxTokens: maxTokens,
+			hasApiKey: !!apiKey,
+			apiKeyLength: apiKey?.length || 0
+		});
 		
 		if (!apiKey) {
-			throw new Error('API key not configured. Please set it in AI Settings.');
+			throw new Error('API key not configured. Please click the ⚙️ Settings button to configure.');
 		}
 		
 		// Build prompt with context
@@ -482,36 +715,143 @@
 			}
 		}
 		
-		// Call API (example with OpenAI)
-		if (apiProvider === 'openai') {
-			const response = await fetch('https://api.openai.com/v1/chat/completions', {
-				method: 'POST',
+		// Build messages array
+		const messages = [
+			{ role: 'system', content: 'You are a helpful coding assistant. Provide clear, concise answers with code examples when relevant.' },
+			...chatHistory.map(msg => ({ role: msg.role === 'user' ? 'user' : 'assistant', content: msg.content })),
+			{ role: 'user', content: prompt }
+		];
+		
+		// Call Arvan Cloud API
+		if (apiProvider === 'arvan') {
+			const arvanUrl = localStorage.getItem('arvan_api_url');
+			
+			if (!arvanUrl) {
+				throw new Error('Arvan API URL not configured. Please set it in Settings.');
+			}
+			
+			if (!apiKey) {
+				throw new Error('Arvan API key not configured. Please set it in Settings.');
+			}
+			
+			const requestBody = {
+				model: model,
+				messages: messages,
+				max_tokens: maxTokens,
+				temperature: temperature
+			};
+			
+			const headers = {
+				'Content-Type': 'application/json',
+				'Authorization': `apikey ${apiKey}`
+			};
+			
+			console.log('[AI Chat] 🌐 Arvan API Request:', {
+				url: arvanUrl.substring(0, 50) + '...', // Don't log full URL
+				model: model,
+				messagesCount: messages.length,
+				maxTokens: maxTokens,
+				temperature: temperature,
 				headers: {
-					'Content-Type': 'application/json',
-					'Authorization': `Bearer ${apiKey}`
+					'Content-Type': headers['Content-Type'],
+					'Authorization': `apikey ${apiKey.substring(0, 10)}...${apiKey.substring(apiKey.length - 4)}`
 				},
-				body: JSON.stringify({
-					model: model,
-					messages: [
-						{ role: 'system', content: 'You are a helpful coding assistant. Provide clear, concise answers with code examples when relevant.' },
-						...chatHistory.map(msg => ({ role: msg.role === 'user' ? 'user' : 'assistant', content: msg.content })),
-						{ role: 'user', content: prompt }
-					],
-					temperature: 0.7,
-					max_tokens: 2000
-				})
+				hasAuthHeader: true,
+				authHeaderValue: `apikey ${apiKey.substring(0, 10)}...${apiKey.substring(apiKey.length - 4)}`,
+				requestBody: requestBody
+			});
+			
+			const response = await fetch(arvanUrl, {
+				method: 'POST',
+				headers: headers,
+				body: JSON.stringify(requestBody)
+			});
+			
+			console.log('[AI Chat] 🌐 Arvan API Response Status:', {
+				status: response.status,
+				statusText: response.statusText,
+				ok: response.ok
 			});
 			
 			if (!response.ok) {
-				throw new Error(`API error: ${response.statusText}`);
+				const errorData = await response.json().catch(() => ({}));
+				console.error('[AI Chat] ❌ Arvan API Error:', errorData);
+				throw new Error(errorData.error?.message || `Arvan API error: ${response.statusText}`);
 			}
 			
 			const data = await response.json();
+			console.log('[AI Chat] ✅ Arvan API Response Data:', {
+				hasChoices: !!data.choices,
+				choicesCount: data.choices?.length || 0,
+				firstChoice: data.choices?.[0],
+				usage: data.usage,
+				fullResponse: data
+			});
+			
+			return data.choices[0].message.content;
+		}
+		
+		// Call OpenAI API
+		if (apiProvider === 'openai') {
+			const requestBody = {
+				model: model,
+				messages: messages,
+				temperature: temperature,
+				max_tokens: maxTokens
+			};
+			
+			const headers = {
+				'Content-Type': 'application/json',
+				'Authorization': `Bearer ${apiKey}`
+			};
+			
+			console.log('[AI Chat] 🌐 OpenAI API Request:', {
+				url: 'https://api.openai.com/v1/chat/completions',
+				model: model,
+				messagesCount: messages.length,
+				maxTokens: maxTokens,
+				temperature: temperature,
+				headers: {
+					'Content-Type': headers['Content-Type'],
+					'Authorization': `Bearer ${apiKey.substring(0, 10)}...${apiKey.substring(apiKey.length - 4)}`
+				},
+				hasAuthHeader: true,
+				authHeaderValue: `Bearer ${apiKey.substring(0, 10)}...${apiKey.substring(apiKey.length - 4)}`,
+				requestBody: requestBody
+			});
+			
+			const response = await fetch('https://api.openai.com/v1/chat/completions', {
+				method: 'POST',
+				headers: headers,
+				body: JSON.stringify(requestBody)
+			});
+			
+			console.log('[AI Chat] 🌐 OpenAI API Response Status:', {
+				status: response.status,
+				statusText: response.statusText,
+				ok: response.ok
+			});
+			
+			if (!response.ok) {
+				const errorData = await response.json().catch(() => ({}));
+				console.error('[AI Chat] ❌ OpenAI API Error:', errorData);
+				throw new Error(errorData.error?.message || `OpenAI API error: ${response.statusText}`);
+			}
+			
+			const data = await response.json();
+			console.log('[AI Chat] ✅ OpenAI API Response Data:', {
+				hasChoices: !!data.choices,
+				choicesCount: data.choices?.length || 0,
+				firstChoice: data.choices?.[0],
+				usage: data.usage,
+				model: data.model
+			});
+			
 			return data.choices[0].message.content;
 		}
 		
 		// Fallback mock response
-		return `I received your message: "${message}"\n\nThis is a mock response. Please configure your AI API key in settings to get real responses.`;
+		return `I received your message: "${message}"\n\nThis is a mock response. Please click the ⚙️ Settings button to configure your AI API key.`;
 	}
 	
 	// Keyboard shortcut to toggle AI chat
