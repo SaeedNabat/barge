@@ -132,6 +132,11 @@ let monacoRef = null; let editor = null;
 window.openTabs = window.openTabs || [];
 let openTabs = window.openTabs; // Keep local reference for compatibility
 let activeTabPath = null;
+// Expose activeTabPath globally for AI chat and other features
+Object.defineProperty(window, 'activeTabPath', {
+	get: () => activeTabPath,
+	set: (value) => { activeTabPath = value; }
+});
 let editor2Instance = null; let activePane = 'left';
 const modelsByPath = new Map(); const autosaveTimers = new Map();
 let closedStack = [];
@@ -5280,3 +5285,8 @@ console.error('[FS Watch] Failed to stop:', e);
 
 console.log('✨ Live File System Watcher loaded');
 })();
+
+// AI Chat menu item
+document.getElementById('mViewToggleAiChat')?.addEventListener('click', () => {
+window.toggleAiChat?.();
+});

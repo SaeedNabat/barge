@@ -2,7 +2,7 @@
 <html>
 	<head>
 		<meta charset="utf-8" />
-		<meta http-equiv="Content-Security-Policy" content="default-src 'self' http://localhost:5173 http://127.0.0.1:5173; script-src 'self' http://localhost:5173 http://127.0.0.1:5173 'unsafe-eval'; style-src 'self' http://localhost:5173 http://127.0.0.1:5173 'unsafe-inline'; worker-src 'self' blob: http://localhost:5173 http://127.0.0.1:5173; connect-src 'self' data: blob: http://localhost:5173 http://127.0.0.1:5173 ws://localhost:5173 ws://127.0.0.1:5173; img-src 'self' data: blob:; font-src 'self' data:;" />
+		<meta http-equiv="Content-Security-Policy" content="default-src 'self' http://localhost:5173 http://127.0.0.1:5173; script-src 'self' http://localhost:5173 http://127.0.0.1:5173 'unsafe-eval'; style-src 'self' http://localhost:5173 http://127.0.0.1:5173 'unsafe-inline'; worker-src 'self' blob: http://localhost:5173 http://127.0.0.1:5173; connect-src 'self' data: blob: http://localhost:5173 http://127.0.0.1:5173 ws://localhost:5173 ws://127.0.0.1:5173 https://api.openai.com https://api.anthropic.com; img-src 'self' data: blob:; font-src 'self' data:;" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<title>Barge Editor</title>
 		<link rel="stylesheet" href="styles.css" />
@@ -70,6 +70,7 @@
 						<button class="menu-item" id="mViewSplit"><span>Split Editor</span></button>
 						<button class="menu-item" id="mViewUnsplit"><span>Unsplit Editor</span></button>
 						<div class="menu-sep"></div>
+						<button class="menu-item" id="mViewToggleAiChat"><span>Toggle AI Chat</span><kbd>Ctrl+L</kbd></button>
 						<button class="menu-item" id="mViewToggleStatus"><span>Toggle Status Bar</span></button>
 						<button class="menu-item" id="mViewToggleWordWrap"><span>Toggle Word Wrap</span><kbd>Alt+Z</kbd></button>
 						<button class="menu-item" id="mViewToggleLineNumbers"><span>Toggle Line Numbers</span></button>
@@ -476,5 +477,11 @@
 		</div>
 		<script src="renderer.js"></script>
 		<script src="ux-enhancements.js"></script>
+		<script src="ai-streaming.js"></script>
+		<script src="ai-history.js"></script>
+		<script src="ai-inline.js"></script>
+		<script src="ai-actions.js"></script>
+		<script src="ai-diff.js"></script>
+		<script src="ai-chat.js"></script>
 	</body>
 </html>
