@@ -73,4 +73,12 @@ contextBridge.exposeInMainWorld('bridge', {
 		return () => ipcRenderer.removeListener('fs:changed', listener);
 	},
 	getLastOpened: () => lastOpenedPayload,
+	// File system watcher
+	watchDirectory: async (dirPath) => ipcRenderer.invoke('fs:watchDirectory', { dirPath }),
+	unwatchDirectory: async () => ipcRenderer.invoke('fs:unwatchDirectory'),
+	onFileSystemChange: (callback) => {
+		const listener = (_event, payload) => callback(payload);
+		ipcRenderer.on('fs:changed', listener);
+		return () => ipcRenderer.removeListener('fs:changed', listener);
+	},
 }); 

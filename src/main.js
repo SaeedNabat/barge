@@ -1,7 +1,7 @@
 import { app, BrowserWindow, dialog, ipcMain, Menu } from 'electron';
 import { shell } from 'electron';
 import path from 'node:path';
-import { promises as fs } from 'node:fs';
+import { promises as fs, watch } from 'node:fs';
 import { homedir } from 'node:os';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import pty from 'node-pty-prebuilt-multiarch';
@@ -31,6 +31,10 @@ let splashWindow = null;
 let showMainFallbackTimer = null;
 const terminals = new Map();
 let nextTermId = 1;
+
+// File system watchers
+const fileWatchers = new Map();
+let watchedRootPath = null;
 
 async function safeReadText(filePath) {
 	try {
@@ -694,6 +698,58 @@ ipcMain.handle('fs:deletePath', async (_evt, { target }) => {
 		if (!target) return { ok: false, error: 'Missing target' };
 		await rmrf(target);
 		mainWindow?.webContents.send('fs:changed', { kind: 'delete', path: target });
+		return { ok: true };
+	} catch (e) {
+		return { ok: false, error: String(e) };
+	}
+});
+
+// File system watcher - watch a directory for changes
+ipcMain.handle('fs:watchDirectory', async (_evt, { dirPath }) => {
+	try {
+		if (!dirPath) return { ok: false, error: 'Missing dirPath' };
+		
+		// Stop previous watcher if exists
+		if (watchedRootPath && fileWatchers.has(watchedRootPath)) {
+			const watcher = fileWatchers.get(watchedRootPath);
+			watcher.close();
+			fileWatchers.delete(watchedRootPath);
+		}
+		
+		watchedRootPath = dirPath;
+		
+		// Create watcher
+		const watcher = watch(dirPath, { recursive: true }, (eventType, filename) => {
+			if (!filename) return;
+			
+			const fullPath = path.join(dirPath, filename);
+			
+			// Notify renderer about file system change
+			mainWindow?.webContents.send('fs:changed', {
+				kind: eventType === 'rename' ? 'change' : eventType,
+				path: fullPath,
+				filename: filename
+			});
+		});
+		
+		fileWatchers.set(dirPath, watcher);
+		
+		return { ok: true };
+	} catch (e) {
+		console.error('[FS Watch] Error:', e);
+		return { ok: false, error: String(e) };
+	}
+});
+
+// Stop watching
+ipcMain.handle('fs:unwatchDirectory', async (_evt) => {
+	try {
+		if (watchedRootPath && fileWatchers.has(watchedRootPath)) {
+			const watcher = fileWatchers.get(watchedRootPath);
+			watcher.close();
+			fileWatchers.delete(watchedRootPath);
+			watchedRootPath = null;
+		}
 		return { ok: true };
 	} catch (e) {
 		return { ok: false, error: String(e) };

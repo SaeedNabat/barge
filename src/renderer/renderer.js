@@ -1967,6 +1967,34 @@ document.addEventListener('DOMContentLoaded', () => {
 			scrollTop: 0
 		};
 
+		// Collect expanded folder paths from tree
+		function collectExpandedPaths(nodes, pathSet) {
+			for (const node of nodes) {
+				if (node.type === 'dir') {
+					if (!node.collapsed && node.path) {
+						pathSet.add(node.path);
+					}
+					if (node.children && node.children.length > 0) {
+						collectExpandedPaths(node.children, pathSet);
+					}
+				}
+			}
+		}
+		
+		// Restore expanded state from path set
+		function restoreExpandedState(nodes, pathSet) {
+			for (const node of nodes) {
+				if (node.type === 'dir') {
+					if (pathSet.has(node.path)) {
+						node.collapsed = false;
+					}
+					if (node.children && node.children.length > 0) {
+						restoreExpandedState(node.children, pathSet);
+					}
+				}
+			}
+		}
+		
 		// Initialize all folders to be collapsed by default
 		function initializeTreeState(nodes) {
 			for (const node of nodes) {
@@ -1999,8 +2027,19 @@ document.addEventListener('DOMContentLoaded', () => {
 			const fileTreeEl = document.getElementById('fileTree');
 			fileTreeEl.innerHTML = '';
 			
+			// Preserve expanded state from previous tree
+			const previousExpandedPaths = new Set();
+			if (window.__currentTree__) {
+				collectExpandedPaths(window.__currentTree__, previousExpandedPaths);
+			}
+			
 			// Initialize tree state - collapse all folders by default
 			initializeTreeState(tree);
+			
+			// Restore expanded state
+			if (previousExpandedPaths.size > 0) {
+				restoreExpandedState(tree, previousExpandedPaths);
+			}
 			
 			// Store tree globally for re-flattening
 			window.__currentTree__ = tree;
@@ -5185,3 +5224,59 @@ function showConfirmDialog(message) {
 }
 
 window.showConfirmDialog = showConfirmDialog;
+
+// ===== LIVE FILE SYSTEM WATCHER =====
+(function() {
+let currentWatchedPath = null;
+
+// Start watching when folder is opened
+window.addEventListener('barge:folder-opened', async (e) => {
+const folderPath = e.detail?.path || window.__currentFolderPath;
+if (!folderPath) return;
+
+currentWatchedPath = folderPath;
+
+try {
+await window.bridge?.watchDirectory?.(folderPath);
+console.log('[FS Watch] Started watching:', folderPath);
+} catch (e) {
+console.error('[FS Watch] Failed to start:', e);
+}
+});
+
+	// Listen for file system changes from main process
+	window.bridge?.onFileSystemChange?.((event) => {
+		console.log('[FS Watch] Change detected:', event);
+		
+		const { kind, path: changedPath } = event;
+		
+		// Refresh the file tree
+		if (window.bargeRenderTree && currentWatchedPath) {
+			// Debounce rapid changes (increased to 300ms for better batching)
+			clearTimeout(window.__fsRefreshTimeout);
+			window.__fsRefreshTimeout = setTimeout(async () => {
+				try {
+					await window.bargeRenderTree(currentWatchedPath);
+					console.log('[FS Watch] Tree refreshed');
+				} catch (e) {
+					console.error('[FS Watch] Failed to refresh tree:', e);
+				}
+			}, 300);
+		}
+	});
+
+// Stop watching when window closes
+window.addEventListener('beforeunload', async () => {
+if (currentWatchedPath) {
+try {
+	await window.bridge?.unwatchDirectory?.(currentWatchedPath);
+	console.log('[FS Watch] Stopped watching');
+console.log('[FS Watch] Stopped watching');
+} catch (e) {
+console.error('[FS Watch] Failed to stop:', e);
+}
+}
+});
+
+console.log('✨ Live File System Watcher loaded');
+})();
