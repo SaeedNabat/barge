@@ -6594,3 +6594,445 @@ background: #4c566a !important;
 .ai-chat-messages::-webkit-scrollbar-thumb:hover {
 background: #5e81ac !important;
 }
+
+/* ===== MULTI-FILE CONTEXT ===== */
+.ai-context-files-container {
+display: flex;
+flex-wrap: wrap;
+gap: 6px;
+flex: 1;
+}
+
+.ai-context-file-chip {
+display: flex;
+align-items: center;
+gap: 6px;
+padding: 4px 8px;
+background: #2e3440;
+border: 1px solid #4c566a;
+border-radius: 6px;
+font-size: 12px;
+color: #d8dee9;
+transition: all 0.2s;
+}
+
+.ai-context-file-chip:hover {
+background: #3b4252;
+border-color: #5e81ac;
+}
+
+.ai-context-file-icon {
+font-size: 14px;
+}
+
+.ai-context-file-name {
+font-weight: 600;
+max-width: 120px;
+overflow: hidden;
+text-overflow: ellipsis;
+white-space: nowrap;
+}
+
+.ai-context-file-lines {
+font-size: 10px;
+color: #81a1c1;
+background: rgba(94, 129, 172, 0.15);
+padding: 2px 6px;
+border-radius: 4px;
+}
+
+.ai-context-file-badge {
+font-size: 10px;
+color: #88c0d0;
+background: rgba(136, 192, 208, 0.15);
+padding: 2px 6px;
+border-radius: 4px;
+font-weight: 600;
+}
+
+.ai-context-file-remove {
+width: 18px;
+height: 18px;
+border-radius: 4px;
+background: rgba(191, 97, 106, 0.2);
+border: 1px solid rgba(191, 97, 106, 0.3);
+color: #bf616a;
+font-size: 14px;
+cursor: pointer;
+display: flex;
+align-items: center;
+justify-content: center;
+transition: all 0.2s;
+}
+
+.ai-context-file-remove:hover {
+background: rgba(191, 97, 106, 0.3);
+transform: scale(1.1);
+}
+
+.ai-context-clear-all {
+padding: 4px 10px;
+background: rgba(191, 97, 106, 0.2);
+border: 1px solid rgba(191, 97, 106, 0.3);
+border-radius: 6px;
+color: #bf616a;
+font-size: 11px;
+font-weight: 600;
+cursor: pointer;
+transition: all 0.2s;
+white-space: nowrap;
+}
+
+.ai-context-clear-all:hover {
+background: rgba(191, 97, 106, 0.3);
+transform: translateY(-1px);
+}
+
+.ai-context-info {
+display: flex;
+align-items: center;
+gap: 8px;
+padding: 8px 12px;
+background: #252938;
+border: 1px solid #3b4252;
+border-radius: 8px;
+margin-bottom: 8px;
+opacity: 0;
+max-height: 0;
+overflow: hidden;
+transition: all 0.3s;
+}
+
+.ai-context-info.visible {
+opacity: 1;
+max-height: 200px;
+}
+
+/* ===== GIT-STYLE UNIFIED DIFF ===== */
+.ai-diff-unified {
+background: #1e2230;
+border: 1px solid #3b4252;
+border-radius: 8px;
+overflow: hidden;
+margin: 12px 0;
+}
+
+.ai-diff-file-header {
+background: #252938;
+padding: 8px 12px;
+border-bottom: 1px solid #3b4252;
+display: flex;
+flex-direction: column;
+gap: 4px;
+font-family: 'Monaco', 'Menlo', 'Courier New', monospace;
+font-size: 12px;
+}
+
+.ai-diff-file-path {
+color: #81a1c1;
+}
+
+.ai-diff-file-path:first-child {
+color: #bf616a;
+}
+
+.ai-diff-file-path:last-child {
+color: #a3be8c;
+}
+
+.ai-diff-code {
+margin: 0;
+padding: 0;
+background: #1e2230;
+font-family: 'Monaco', 'Menlo', 'Courier New', monospace;
+font-size: 13px;
+line-height: 1.5;
+overflow-x: auto;
+}
+
+.diff-line {
+display: flex;
+padding: 2px 0;
+min-height: 20px;
+}
+
+.diff-marker {
+width: 30px;
+flex-shrink: 0;
+text-align: center;
+font-weight: bold;
+user-select: none;
+}
+
+.diff-content {
+flex: 1;
+padding-right: 12px;
+white-space: pre;
+}
+
+/* Context lines (unchanged) */
+.diff-context {
+background: transparent;
+color: #d8dee9;
+}
+
+.diff-context .diff-marker {
+color: #4c566a;
+}
+
+/* Deleted lines */
+.diff-delete {
+background: rgba(191, 97, 106, 0.15);
+color: #bf616a;
+}
+
+.diff-delete .diff-marker {
+background: rgba(191, 97, 106, 0.3);
+color: #bf616a;
+}
+
+.diff-delete .diff-content {
+color: #eceff4;
+}
+
+/* Added lines */
+.diff-add {
+background: rgba(163, 190, 140, 0.15);
+color: #a3be8c;
+}
+
+.diff-add .diff-marker {
+background: rgba(163, 190, 140, 0.3);
+color: #a3be8c;
+}
+
+.diff-add .diff-content {
+color: #eceff4;
+}
+
+/* Diff stats */
+.ai-diff-stats {
+display: flex;
+gap: 12px;
+align-items: center;
+font-family: 'Monaco', 'Menlo', 'Courier New', monospace;
+font-size: 12px;
+font-weight: 600;
+}
+
+.ai-diff-stat-add {
+color: #a3be8c;
+background: rgba(163, 190, 140, 0.15);
+padding: 2px 8px;
+border-radius: 4px;
+}
+
+.ai-diff-stat-remove {
+color: #bf616a;
+background: rgba(191, 97, 106, 0.15);
+padding: 2px 8px;
+border-radius: 4px;
+}
+
+/* Update header layout */
+.ai-diff-header {
+display: flex;
+align-items: center;
+justify-content: space-between;
+padding: 12px 16px;
+background: #252938;
+border-bottom: 1px solid #3b4252;
+gap: 12px;
+}
+
+.ai-diff-title {
+display: flex;
+align-items: center;
+gap: 8px;
+flex: 1;
+}
+
+/* Scrollbar for diff */
+.ai-diff-code::-webkit-scrollbar {
+height: 8px;
+}
+
+.ai-diff-code::-webkit-scrollbar-track {
+background: #1e2230;
+}
+
+.ai-diff-code::-webkit-scrollbar-thumb {
+background: #4c566a;
+border-radius: 4px;
+}
+
+.ai-diff-code::-webkit-scrollbar-thumb:hover {
+background: #5e81ac;
+}
+
+/* ===== MONACO INLINE DIFF DECORATIONS ===== */
+.ai-diff-line-delete {
+background: rgba(191, 97, 106, 0.15) !important;
+border-left: 3px solid #bf616a !important;
+}
+
+.ai-diff-glyph-delete {
+background: #bf616a !important;
+width: 5px !important;
+margin-left: 3px;
+border-radius: 2px;
+}
+
+.ai-diff-glyph-delete::after {
+content: '−';
+color: white;
+font-weight: bold;
+font-size: 16px;
+display: flex;
+align-items: center;
+justify-content: center;
+}
+
+/* Inline diff widget (shows added lines) */
+.ai-diff-widget-line {
+background: rgba(163, 190, 140, 0.15);
+border-left: 3px solid #a3be8c;
+margin: 2px 0;
+padding: 2px 0;
+font-family: 'Monaco', 'Menlo', 'Courier New', monospace;
+font-size: 14px;
+line-height: 1.5;
+}
+
+.ai-diff-widget-content {
+display: flex;
+align-items: center;
+padding: 0 10px;
+}
+
+.ai-diff-widget-marker {
+color: #a3be8c;
+font-weight: bold;
+margin-right: 10px;
+width: 20px;
+text-align: center;
+background: rgba(163, 190, 140, 0.3);
+border-radius: 3px;
+padding: 0 4px;
+}
+
+.ai-diff-widget-text {
+color: #eceff4;
+flex: 1;
+white-space: pre;
+}
+
+/* Hover effect for deleted lines */
+.ai-diff-line-delete:hover {
+background: rgba(191, 97, 106, 0.25) !important;
+}
+
+/* Animation for widgets */
+.ai-diff-widget-line {
+animation: diffWidgetSlideIn 0.3s ease-out;
+}
+
+@keyframes diffWidgetSlideIn {
+from {
+opacity: 0;
+transform: translateX(-10px);
+}
+to {
+opacity: 1;
+transform: translateX(0);
+}
+}
+
+/* ===== IMPROVED INLINE DIFF STYLES ===== */
+.ai-diff-inline-delete {
+text-decoration: line-through;
+opacity: 0.6;
+}
+
+.ai-diff-line-decoration-delete::before {
+content: '−';
+color: #bf616a;
+font-weight: bold;
+margin-right: 5px;
+}
+
+/* Make widgets more visible */
+.ai-diff-widget-line {
+background: rgba(163, 190, 140, 0.2) !important;
+border: 1px solid rgba(163, 190, 140, 0.4);
+border-left: 3px solid #a3be8c !important;
+margin: 4px 0 !important;
+padding: 4px 0 !important;
+box-shadow: 0 2px 8px rgba(163, 190, 140, 0.2);
+}
+
+.ai-diff-widget-content {
+padding: 0 15px !important;
+}
+
+.ai-diff-widget-marker {
+background: rgba(163, 190, 140, 0.4) !important;
+font-size: 14px;
+font-weight: bold;
+padding: 2px 6px !important;
+}
+
+/* ===== MONACO VIEW ZONES (NO OVERLAP!) ===== */
+.ai-diff-zone {
+background: rgba(163, 190, 140, 0.15);
+border: 1px solid rgba(163, 190, 140, 0.4);
+border-left: 4px solid #a3be8c;
+padding: 4px 0;
+margin: 2px 0;
+font-family: 'Monaco', 'Menlo', 'Courier New', monospace;
+font-size: 14px;
+line-height: 20px;
+}
+
+.ai-diff-zone-line {
+display: flex;
+align-items: center;
+padding: 2px 10px;
+min-height: 20px;
+}
+
+.ai-diff-zone-marker {
+color: #a3be8c;
+font-weight: bold;
+background: rgba(163, 190, 140, 0.3);
+padding: 0 8px;
+border-radius: 3px;
+margin-right: 10px;
+font-size: 14px;
+min-width: 20px;
+text-align: center;
+}
+
+.ai-diff-zone-text {
+color: #eceff4;
+flex: 1;
+white-space: pre;
+}
+
+/* Make deleted lines more visible */
+.ai-diff-line-delete {
+background: rgba(191, 97, 106, 0.2) !important;
+border-left: 4px solid #bf616a !important;
+}
+
+.ai-diff-inline-delete {
+text-decoration: line-through !important;
+opacity: 0.7 !important;
+}
+
+.ai-diff-glyph-delete {
+background: #bf616a !important;
+width: 6px !important;
+margin-left: 2px;
+border-radius: 2px;
+}

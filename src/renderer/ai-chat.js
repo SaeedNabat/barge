@@ -3,6 +3,7 @@
 	let aiChatPanel = null;
 	let chatHistory = [];
 	let isAiResponding = false;
+	let attachedFiles = []; // Store multiple attached files
 	
 	// AI Chat Panel HTML
 	function createAiChatPanel() {
@@ -70,13 +71,13 @@
 						<button class="ai-suggestion" data-prompt="Find bugs">🐛 Find bugs</button>
 						<button class="ai-suggestion" data-prompt="Optimize code">⚡ Optimize code</button>
 						<button class="ai-suggestion" data-prompt="Add comments">📝 Add comments</button>
-					</div>
 				</div>
 			</div>
 			
 			<div class="ai-chat-input-container">
 				<div class="ai-context-info" id="aiContextInfo">
-					<span class="ai-context-file"></span>
+					<div class="ai-context-files" id="aiContextFiles"></div>
+					<button class="ai-context-add" id="aiContextAdd" title="Add more files">+</button>
 					<button class="ai-context-clear" title="Clear context">×</button>
 				</div>
 				<div class="ai-chat-input-wrapper">
@@ -234,16 +235,31 @@
 		input.value = '';
 		input.style.height = 'auto';
 		
-		// Get context
-		const context = getCurrentContext();
-		console.log('[AI Chat] 📎 Context:', {
-			file: context.file,
-			language: context.language,
-			hasSelection: !!context.selection,
-			hasContent: !!context.content,
-			selectionLength: context.selection?.length || 0,
-			contentLength: context.content?.length || 0
-		});
+		// Get context (use multi-file if available)
+		let context = null;
+		if (window.aiMultiFile && window.aiMultiFile.count() > 0) {
+			// Use multi-file context
+			context = {
+				multiFile: true,
+				files: window.aiMultiFile.getAll(),
+				count: window.aiMultiFile.count()
+			};
+			console.log('[AI Chat] 📎 Multi-File Context:', {
+				fileCount: context.count,
+				files: context.files.map(f => f.file)
+			});
+		} else {
+			// Use single file context
+			context = await getCurrentContext();
+			console.log('[AI Chat] 📎 Single File Context:', {
+				file: context.file,
+				language: context.language,
+				hasSelection: !!context.selection,
+				hasContent: !!context.content,
+				selectionLength: context.selection?.length || 0,
+				contentLength: context.content?.length || 0
+			});
+		}
 		
 		// Show typing indicator
 		isAiResponding = true;
@@ -281,11 +297,12 @@
 	}
 	
 	// Add message to chat
-	function addMessage(role, content) {
+	async function addMessage(role, content) {
 		const messagesContainer = document.getElementById('aiChatMessages');
+		if (!messagesContainer) return;
 		
 		// Remove welcome message if exists
-		const welcome = messagesContainer.querySelector('.ai-welcome-message');
+		const welcome = document.querySelector('.ai-welcome-message');
 		if (welcome) welcome.remove();
 		
 		const messageEl = document.createElement('div');
@@ -293,7 +310,7 @@
 		
 		const avatar = document.createElement('div');
 		avatar.className = 'ai-message-avatar';
-		avatar.innerHTML = role === 'user' 
+		avatar.innerHTML = role === 'user'
 			? '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>'
 			: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>';
 		
@@ -314,7 +331,7 @@
 		
 		// Check for code suggestions if AI response
 		if (role === 'ai' && window.aiDiff) {
-			const context = getCurrentContext();
+			const context = await getCurrentContext();
 			const suggestion = window.aiDiff.detectSuggestion(content, context);
 			
 			if (suggestion && suggestion.hasContext) {
@@ -388,13 +405,17 @@
 	}
 	
 	// Get current context (file, selection, etc.)
-	function getCurrentContext() {
+	async function getCurrentContext() {
 		const context = {
 			file: null,
 			selection: null,
 			language: null,
 			content: null
 		};
+		
+		console.log('[AI Chat] 🔍 Getting context - window.editor exists:', !!window.editor);
+		console.log('[AI Chat] 🔍 window.activeTabPath:', window.activeTabPath);
+		console.log('[AI Chat] 🔍 window.currentFilePath:', window.currentFilePath);
 		
 		// Get active file path from multiple sources
 		if (window.activeTabPath) {
@@ -406,27 +427,82 @@
 		}
 		
 		// Get editor selection or full content
-		if (window.editor) {
+		// Try to get the active Monaco editor instance
+		let editorInstance = window.editor;
+		
+		// If window.editor doesn't have getSelection, try to find Monaco editor
+		if (editorInstance && typeof editorInstance.getSelection !== 'function') {
+			console.log('[AI Chat] 🔍 window.editor exists but not Monaco, trying alternatives...');
+			// Try to get from Monaco global
+			if (window.monaco && window.monaco.editor) {
+				const editors = window.monaco.editor.getEditors();
+				if (editors && editors.length > 0) {
+					editorInstance = editors[0]; // Get first editor
+					console.log('[AI Chat] 🔍 Found Monaco editor from getEditors()');
+				}
+			}
+		}
+		
+		if (editorInstance && typeof editorInstance.getSelection === 'function') {
 			try {
-				const selection = window.editor.getSelection();
-				const model = window.editor.getModel();
+				const selection = editorInstance.getSelection();
+				const model = editorInstance.getModel();
+				
+				console.log('[AI Chat] 🔍 Editor selection:', selection);
+				console.log('[AI Chat] 🔍 Editor model exists:', !!model);
+				
 				if (selection && model) {
 					const selectedText = model.getValueInRange(selection);
+					console.log('[AI Chat] 🔍 Selected text length:', selectedText?.length || 0);
+					console.log('[AI Chat] 🔍 Selected text preview:', selectedText?.substring(0, 100));
+					
 					if (selectedText && selectedText.trim()) {
 						context.selection = selectedText;
+						console.log('[AI Chat] ✅ Using selection:', selectedText.length, 'chars');
 					} else {
 						// If no selection, get full content (limited to first 1000 lines)
 						const fullContent = model.getValue();
+						console.log('[AI Chat] 🔍 Full content length:', fullContent?.length || 0);
+						
 						if (fullContent && fullContent.trim()) {
 							const lines = fullContent.split('\n').slice(0, 1000);
 							context.content = lines.join('\n');
+							console.log('[AI Chat] ✅ Using full content:', context.content.length, 'chars,', lines.length, 'lines');
+						} else {
+							// Model is empty, try to read file directly
+							console.log('[AI Chat] 🔍 Model is empty, trying to read file directly...');
+							if (context.file && window.bridge && window.bridge.readFile) {
+								try {
+									const result = await window.bridge.readFile(context.file);
+									if (result && result.ok && result.content) {
+										const lines = result.content.split('\n').slice(0, 1000);
+										context.content = lines.join('\n');
+										console.log('[AI Chat] ✅ Read file directly:', context.content.length, 'chars,', lines.length, 'lines');
+									}
+								} catch (e) {
+									console.error('[AI Chat] ❌ Error reading file:', e);
+								}
+							}
 						}
 					}
 				}
 			} catch (e) {
-				console.error('[AI Chat] Error getting editor content:', e);
+				console.error('[AI Chat] ❌ Error getting editor content:', e);
 			}
+		} else {
+			console.warn('[AI Chat] ⚠️ No valid Monaco editor instance found!');
+			console.log('[AI Chat] 🔍 window.editor type:', typeof window.editor);
+			console.log('[AI Chat] 🔍 window.monaco exists:', !!window.monaco);
 		}
+		
+		console.log('[AI Chat] 📦 Final context:', {
+			file: context.file,
+			language: context.language,
+			hasSelection: !!context.selection,
+			selectionLength: context.selection?.length || 0,
+			hasContent: !!context.content,
+			contentLength: context.content?.length || 0
+		});
 		
 		return context;
 	}
@@ -443,42 +519,30 @@
 	}
 	
 	// Attach current file as context
-	function attachCurrentFile() {
-		const context = getCurrentContext();
-		const contextInfo = document.getElementById('aiContextInfo');
-		const contextFile = contextInfo.querySelector('.ai-context-file');
+	async function attachCurrentFile() {
+		const context = await getCurrentContext();
 		
-		if (context.file) {
-			const fileName = context.file.split('/').pop();
-			let contextText = `📎 ${fileName}`;
-			
-			if (context.selection) {
-				contextText += ` (${context.selection.split('\n').length} lines selected)`;
-			} else if (context.content) {
-				const lineCount = context.content.split('\n').length;
-				contextText += ` (${lineCount} lines)`;
-			}
-			
-			contextFile.textContent = contextText;
-			contextInfo.classList.add('visible');
+		if (context.file && window.aiMultiFile) {
+			const content = context.selection || context.content || '';
+			const count = await window.aiMultiFile.attach(
+				context.file,
+				content,
+				context.language,
+				context.selection
+			);
 			
 			// Show success feedback
 			const input = document.getElementById('aiChatInput');
-			input.placeholder = 'Context attached! Ask about your code...';
+			input.placeholder = `${count} file(s) attached! Ask about your code...`;
 			setTimeout(() => {
 				input.placeholder = 'Ask AI anything... (Ctrl+L to focus)';
 			}, 3000);
 		} else {
 			// No file open
-			contextFile.textContent = '⚠️ No file open';
-			contextInfo.classList.add('visible');
-			
-			// Show warning
 			const input = document.getElementById('aiChatInput');
 			input.placeholder = 'Please open a file first to attach context';
 			setTimeout(() => {
 				input.placeholder = 'Ask AI anything... (Ctrl+L to focus)';
-				contextInfo.classList.remove('visible');
 			}, 3000);
 		}
 	}
@@ -701,19 +765,45 @@
 		
 		// Build prompt with context
 		let prompt = message;
-		if (context.file) {
+		
+		// Handle multi-file context
+		if (context && context.multiFile && window.aiMultiFile) {
+			const multiFileContext = window.aiMultiFile.buildContext();
+			prompt = `${message}\n${multiFileContext}`;
+			console.log('[AI Chat] 📚 Including multi-file context:', {
+				fileCount: context.count,
+				totalLength: multiFileContext.length
+			});
+		}
+		// Handle single file context
+		else if (context && context.file) {
 			prompt = `File: ${context.file}\nLanguage: ${context.language}\n\n${message}`;
 			
 			if (context.selection) {
 				prompt += `\n\nSelected code:\n\`\`\`${context.language}\n${context.selection}\n\`\`\``;
+				console.log('[AI Chat] 📋 Including selection:', {
+					selectionLength: context.selection.length,
+					selectionPreview: context.selection.substring(0, 100) + '...'
+				});
 			} else if (context.content) {
 				// Include file content if no selection
 				const contentPreview = context.content.length > 3000 
 					? context.content.substring(0, 3000) + '\n... (truncated)'
 					: context.content;
 				prompt += `\n\nFile content:\n\`\`\`${context.language}\n${contentPreview}\n\`\`\``;
+				console.log('[AI Chat] 📄 Including file content:', {
+					contentLength: context.content.length,
+					truncated: context.content.length > 3000,
+					contentPreview: contentPreview.substring(0, 100) + '...'
+				});
 			}
 		}
+		
+		console.log('[AI Chat] 📝 Final prompt being sent:', {
+			promptLength: prompt.length,
+			promptPreview: prompt.substring(0, 200) + '...',
+			fullPrompt: prompt
+		});
 		
 		// Build messages array
 		const messages = [
@@ -721,6 +811,11 @@
 			...chatHistory.map(msg => ({ role: msg.role === 'user' ? 'user' : 'assistant', content: msg.content })),
 			{ role: 'user', content: prompt }
 		];
+		
+		console.log('[AI Chat] 💬 Messages array:', {
+			messageCount: messages.length,
+			lastMessage: messages[messages.length - 1]
+		});
 		
 		// Call Arvan Cloud API
 		if (apiProvider === 'arvan') {

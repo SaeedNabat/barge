@@ -52,10 +52,14 @@
 		return null;
 	}
 	
-	// Create diff view UI
+	// Create diff view UI (git-style unified diff)
 	function createDiffView(original, suggested, filePath) {
 		const diffContainer = document.createElement('div');
 		diffContainer.className = 'ai-diff-container';
+		
+		// Generate unified diff
+		const unifiedDiff = generateUnifiedDiff(original, suggested);
+		
 		diffContainer.innerHTML = `
 			<div class="ai-diff-header">
 				<div class="ai-diff-title">
@@ -63,31 +67,21 @@
 						<path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/>
 						<path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/>
 					</svg>
-					<span>Code Suggestion</span>
+					<span>Code Changes</span>
 					<span class="ai-diff-file">${filePath ? filePath.split('/').pop() : 'Current File'}</span>
+				</div>
+				<div class="ai-diff-stats">
+					<span class="ai-diff-stat-add">+${unifiedDiff.additions}</span>
+					<span class="ai-diff-stat-remove">-${unifiedDiff.deletions}</span>
 				</div>
 				<button class="ai-diff-close" title="Dismiss">×</button>
 			</div>
-			<div class="ai-diff-content">
-				<div class="ai-diff-side ai-diff-original">
-					<div class="ai-diff-label">
-						<span>Original</span>
-						<span class="ai-diff-lines">${original.split('\n').length} lines</span>
-					</div>
-					<pre><code class="ai-diff-code">${escapeHtml(original)}</code></pre>
+			<div class="ai-diff-unified">
+				<div class="ai-diff-file-header">
+					<span class="ai-diff-file-path">--- ${filePath || 'original'}</span>
+					<span class="ai-diff-file-path">+++ ${filePath || 'modified'}</span>
 				</div>
-				<div class="ai-diff-divider">
-					<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-						<polyline points="9 18 15 12 9 6"/>
-					</svg>
-				</div>
-				<div class="ai-diff-side ai-diff-suggested">
-					<div class="ai-diff-label">
-						<span>Suggested</span>
-						<span class="ai-diff-lines">${suggested.split('\n').length} lines</span>
-					</div>
-					<pre><code class="ai-diff-code">${escapeHtml(suggested)}</code></pre>
-				</div>
+				<pre class="ai-diff-code">${unifiedDiff.html}</pre>
 			</div>
 			<div class="ai-diff-actions">
 				<button class="ai-diff-btn ai-diff-reject">
@@ -101,15 +95,50 @@
 					<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
 						<polyline points="20 6 9 17 4 12"/>
 					</svg>
-					Accept & Apply
+					Apply Changes
 				</button>
 			</div>
 		`;
 		
-		// Highlight differences
-		highlightDifferences(diffContainer, original, suggested);
-		
 		return diffContainer;
+	}
+	
+	// Generate unified diff (git-style)
+	function generateUnifiedDiff(original, suggested) {
+		const originalLines = original.split('\n');
+		const suggestedLines = suggested.split('\n');
+		
+		let html = '';
+		let additions = 0;
+		let deletions = 0;
+		
+		// Simple line-by-line diff
+		const maxLines = Math.max(originalLines.length, suggestedLines.length);
+		let i = 0;
+		
+		while (i < maxLines) {
+			const origLine = originalLines[i] || '';
+			const suggLine = suggestedLines[i] || '';
+			
+			if (origLine === suggLine) {
+				// Unchanged line
+				html += `<div class="diff-line diff-context"><span class="diff-marker"> </span><span class="diff-content">${escapeHtml(origLine)}</span></div>\n`;
+				i++;
+			} else {
+				// Changed line - show deletion then addition
+				if (i < originalLines.length) {
+					html += `<div class="diff-line diff-delete"><span class="diff-marker">-</span><span class="diff-content">${escapeHtml(origLine)}</span></div>\n`;
+					deletions++;
+				}
+				if (i < suggestedLines.length) {
+					html += `<div class="diff-line diff-add"><span class="diff-marker">+</span><span class="diff-content">${escapeHtml(suggLine)}</span></div>\n`;
+					additions++;
+				}
+				i++;
+			}
+		}
+		
+		return { html, additions, deletions };
 	}
 	
 	// Highlight line-by-line differences
@@ -179,42 +208,309 @@
 		closeBtn.addEventListener('click', () => dismissDiff());
 		rejectBtn.addEventListener('click', () => rejectDiff());
 		acceptBtn.addEventListener('click', () => acceptDiff());
+		
+		// Show inline diff in Monaco editor
+		showInlineEditorDiff(original, suggested);
+	}
+	
+	// Show inline diff decorations in Monaco editor
+	let editorDecorations = [];
+	let editorZones = [];
+	
+	function showInlineEditorDiff(original, suggested) {
+		// Get Monaco editor instance
+		let editorInstance = window.editor;
+		
+		if (editorInstance && typeof editorInstance.getModel !== 'function') {
+			if (window.monaco && window.monaco.editor) {
+				const editors = window.monaco.editor.getEditors();
+				if (editors && editors.length > 0) {
+					editorInstance = editors[0];
+				}
+			}
+		}
+		
+		if (!editorInstance || typeof editorInstance.getModel !== 'function') {
+			console.log('[AI Diff] No editor available for inline diff');
+			return;
+		}
+		
+		const model = editorInstance.getModel();
+		if (!model) return;
+		
+		console.log('[AI Diff] 📍 Showing inline diff in editor');
+		
+		// Calculate diff
+		const originalLines = original.split('\n');
+		const suggestedLines = suggested.split('\n');
+		const decorations = [];
+		
+		// Build a simple diff
+		const diff = computeSimpleDiff(originalLines, suggestedLines);
+		
+		// Group additions by line
+		const additionsByLine = {};
+		diff.forEach(change => {
+			if (change.type === 'add') {
+				if (!additionsByLine[change.afterLine]) {
+					additionsByLine[change.afterLine] = [];
+				}
+				additionsByLine[change.afterLine].push(change.text);
+			}
+		});
+		
+		// Apply decorations and zones
+		editorInstance.changeViewZones(function(changeAccessor) {
+			// Clear old zones
+			editorZones.forEach(zoneId => {
+				try {
+					changeAccessor.removeZone(zoneId);
+				} catch (e) {
+					console.log('[AI Diff] Error removing zone:', e);
+				}
+			});
+			editorZones = [];
+			
+			diff.forEach(change => {
+				if (change.type === 'delete') {
+					// Mark line for deletion with strikethrough
+					decorations.push({
+						range: new window.monaco.Range(change.lineNumber, 1, change.lineNumber, 1),
+						options: {
+							isWholeLine: true,
+							className: 'ai-diff-line-delete',
+							glyphMarginClassName: 'ai-diff-glyph-delete',
+							linesDecorationsClassName: 'ai-diff-line-decoration-delete'
+						}
+					});
+					
+					// Add inline decoration to show it's deleted
+					decorations.push({
+						range: new window.monaco.Range(change.lineNumber, 1, change.lineNumber, model.getLineMaxColumn(change.lineNumber)),
+						options: {
+							inlineClassName: 'ai-diff-inline-delete'
+						}
+					});
+					
+					// Add zone with additions if any
+					const additions = additionsByLine[change.lineNumber];
+					if (additions && additions.length > 0) {
+						const domNode = document.createElement('div');
+						domNode.className = 'ai-diff-zone';
+						domNode.style.width = '100%';
+						domNode.innerHTML = additions.map(text => `
+							<div class="ai-diff-zone-line">
+								<span class="ai-diff-zone-marker">+</span>
+								<span class="ai-diff-zone-text">${escapeHtml(text)}</span>
+							</div>
+						`).join('');
+						
+						console.log('[AI Diff] 📍 Adding zone after line', change.lineNumber, 'with', additions.length, 'lines');
+						
+						const zoneId = changeAccessor.addZone({
+							afterLineNumber: change.lineNumber,
+							heightInPx: additions.length * 22, // 22px per line
+							domNode: domNode,
+							suppressMouseDown: false
+						});
+						
+						console.log('[AI Diff] ✅ Zone added with ID:', zoneId);
+						editorZones.push(zoneId);
+						
+						// Remove from map so we don't add it again
+						delete additionsByLine[change.lineNumber];
+					}
+				}
+			});
+			
+			// Add remaining additions (lines that were added without deletion)
+			Object.keys(additionsByLine).forEach(afterLine => {
+				const additions = additionsByLine[afterLine];
+				if (additions && additions.length > 0) {
+					const domNode = document.createElement('div');
+					domNode.className = 'ai-diff-zone';
+					domNode.style.width = '100%';
+					domNode.innerHTML = additions.map(text => `
+						<div class="ai-diff-zone-line">
+							<span class="ai-diff-zone-marker">+</span>
+							<span class="ai-diff-zone-text">${escapeHtml(text)}</span>
+						</div>
+					`).join('');
+					
+					console.log('[AI Diff] 📍 Adding zone after line', afterLine, 'with', additions.length, 'lines');
+					
+					const zoneId = changeAccessor.addZone({
+						afterLineNumber: parseInt(afterLine),
+						heightInPx: additions.length * 22, // 22px per line
+						domNode: domNode,
+						suppressMouseDown: false
+					});
+					
+					console.log('[AI Diff] ✅ Zone added with ID:', zoneId);
+					editorZones.push(zoneId);
+				}
+			});
+		});
+		
+		// Apply decorations
+		editorDecorations = editorInstance.deltaDecorations(editorDecorations, decorations);
+		
+		console.log('[AI Diff] ✅ Added', decorations.length, 'decorations and', editorZones.length, 'zones');
+	}
+	
+	// Compute simple line-by-line diff
+	function computeSimpleDiff(originalLines, suggestedLines) {
+		const changes = [];
+		const maxLines = Math.max(originalLines.length, suggestedLines.length);
+		let lineNumber = 1;
+		let addIndex = 0;
+		
+		for (let i = 0; i < maxLines; i++) {
+			const origLine = originalLines[i];
+			const suggLine = suggestedLines[i];
+			
+			if (origLine === suggLine) {
+				// No change
+				lineNumber++;
+			} else {
+				// Line changed
+				if (origLine !== undefined && suggLine !== undefined) {
+					// Modified line - mark as delete and add
+					changes.push({
+						type: 'delete',
+						lineNumber: lineNumber,
+						text: origLine
+					});
+					changes.push({
+						type: 'add',
+						afterLine: lineNumber,
+						text: suggLine,
+						index: addIndex++
+					});
+					lineNumber++;
+				} else if (origLine !== undefined) {
+					// Line deleted
+					changes.push({
+						type: 'delete',
+						lineNumber: lineNumber,
+						text: origLine
+					});
+					lineNumber++;
+				} else if (suggLine !== undefined) {
+					// Line added (after previous line)
+					changes.push({
+						type: 'add',
+						afterLine: lineNumber - 1,
+						text: suggLine,
+						index: addIndex++
+					});
+				}
+			}
+		}
+		
+		return changes;
+	}
+	
+	// Clear inline editor diff
+	function clearInlineEditorDiff() {
+		let editorInstance = window.editor;
+		
+		if (editorInstance && typeof editorInstance.getModel !== 'function') {
+			if (window.monaco && window.monaco.editor) {
+				const editors = window.monaco.editor.getEditors();
+				if (editors && editors.length > 0) {
+					editorInstance = editors[0];
+				}
+			}
+		}
+		
+		if (editorInstance && typeof editorInstance.deltaDecorations === 'function') {
+			// Clear decorations
+			editorInstance.deltaDecorations(editorDecorations, []);
+			editorDecorations = [];
+			
+			// Remove zones
+			if (editorZones.length > 0) {
+				editorInstance.changeViewZones(function(changeAccessor) {
+					editorZones.forEach(zoneId => {
+						changeAccessor.removeZone(zoneId);
+					});
+				});
+				editorZones = [];
+			}
+			
+			console.log('[AI Diff] 🧹 Cleared inline diff');
+		}
 	}
 	
 	// Accept the suggestion
 	async function acceptDiff() {
 		if (!currentDiff || !suggestedContent) return;
 		
-		// Apply to editor
-		if (window.editor) {
+		console.log('[AI Diff] 🔄 Applying suggestion...');
+		
+		// Get Monaco editor instance
+		let editorInstance = window.editor;
+		
+		// Try to find Monaco editor if window.editor doesn't work
+		if (editorInstance && typeof editorInstance.getModel !== 'function') {
+			if (window.monaco && window.monaco.editor) {
+				const editors = window.monaco.editor.getEditors();
+				if (editors && editors.length > 0) {
+					editorInstance = editors[0];
+					console.log('[AI Diff] 📝 Using Monaco editor from getEditors()');
+				}
+			}
+		}
+		
+		if (editorInstance && typeof editorInstance.getModel === 'function') {
 			try {
-				const model = window.editor.getModel();
+				const model = editorInstance.getModel();
 				if (model) {
-					// If we have a selection, replace it
-					const selection = window.editor.getSelection();
+					// Get current selection
+					const selection = editorInstance.getSelection();
+					
 					if (selection && !selection.isEmpty()) {
-						window.editor.executeEdits('ai-suggestion', [{
+						// Replace selection
+						console.log('[AI Diff] ✏️ Replacing selection');
+						editorInstance.executeEdits('ai-suggestion', [{
 							range: selection,
 							text: suggestedContent
 						}]);
 					} else {
 						// Replace entire content
+						console.log('[AI Diff] 📄 Replacing entire content');
 						model.setValue(suggestedContent);
 					}
 					
-					// Mark as dirty
+					// Mark file as dirty
 					if (window.activeTabPath) {
-						const markDirty = window.markDirty || function() {};
-						markDirty(window.activeTabPath, true);
+						console.log('[AI Diff] 💾 Marking file as dirty:', window.activeTabPath);
+						if (window.markDirty) {
+							window.markDirty(window.activeTabPath, true);
+						}
+						// Also try to trigger save indicator
+						if (window.updateTabDirtyState) {
+							window.updateTabDirtyState(window.activeTabPath, true);
+						}
 					}
 					
 					// Show success feedback
 					showDiffFeedback('accepted');
+					console.log('[AI Diff] ✅ Suggestion applied successfully');
+				} else {
+					console.error('[AI Diff] ❌ No model found');
+					showDiffFeedback('error');
 				}
 			} catch (e) {
-				console.error('[AI Diff] Error applying suggestion:', e);
+				console.error('[AI Diff] ❌ Error applying suggestion:', e);
 				showDiffFeedback('error');
 			}
+		} else {
+			console.error('[AI Diff] ❌ No valid editor instance found');
+			console.log('[AI Diff] 🔍 window.editor:', window.editor);
+			console.log('[AI Diff] 🔍 window.monaco:', !!window.monaco);
+			showDiffFeedback('error');
 		}
 		
 		// Remove diff view
@@ -241,6 +537,9 @@
 				affectedFilePath = null;
 			}, 300);
 		}
+		
+		// Clear inline editor diff
+		clearInlineEditorDiff();
 	}
 	
 	// Show feedback animation
