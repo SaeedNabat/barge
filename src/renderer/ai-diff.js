@@ -298,21 +298,70 @@
 						const domNode = document.createElement('div');
 						domNode.className = 'ai-diff-zone';
 						domNode.style.width = '100%';
-						domNode.innerHTML = additions.map(text => `
+						
+						const linesHtml = additions.map(text => `
 							<div class="ai-diff-zone-line">
 								<span class="ai-diff-zone-marker">+</span>
 								<span class="ai-diff-zone-text">${escapeHtml(text)}</span>
 							</div>
 						`).join('');
 						
+						domNode.innerHTML = `
+							${linesHtml}
+							<div class="ai-diff-zone-actions">
+								<button class="ai-diff-zone-btn ai-diff-zone-accept" title="Apply changes" onclick="console.log('BUTTON CLICKED!'); return false;">
+									<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+										<polyline points="20 6 9 17 4 12"/>
+									</svg>
+									Apply
+								</button>
+								<button class="ai-diff-zone-btn ai-diff-zone-reject" title="Reject changes" onclick="console.log('REJECT CLICKED!'); return false;">
+									<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+										<line x1="18" y1="6" x2="6" y2="18"/>
+										<line x1="6" y1="6" x2="18" y2="18"/>
+									</svg>
+									Reject
+								</button>
+							</div>
+						`;
+						
 						console.log('[AI Diff] 📍 Adding zone after line', change.lineNumber, 'with', additions.length, 'lines');
 						
 						const zoneId = changeAccessor.addZone({
 							afterLineNumber: change.lineNumber,
-							heightInPx: additions.length * 22, // 22px per line
+							heightInPx: additions.length * 24 + 40, // 24px per line + 40px for buttons
 							domNode: domNode,
 							suppressMouseDown: false
 						});
+						
+						// Attach button handlers immediately
+						const acceptBtn = domNode.querySelector('.ai-diff-zone-accept');
+						const rejectBtn = domNode.querySelector('.ai-diff-zone-reject');
+						
+						console.log('[AI Diff] 🔘 Attaching handlers to buttons:', {
+							acceptBtn: !!acceptBtn,
+							rejectBtn: !!rejectBtn
+						});
+						
+						if (acceptBtn) {
+							acceptBtn.onclick = (e) => {
+								e.preventDefault();
+								e.stopPropagation();
+								console.log('[AI Diff] 🟢 Accept clicked in zone!');
+								acceptDiff();
+							};
+							console.log('[AI Diff] ✅ Accept button handler attached');
+						}
+						
+						if (rejectBtn) {
+							rejectBtn.onclick = (e) => {
+								e.preventDefault();
+								e.stopPropagation();
+								console.log('[AI Diff] 🔴 Reject clicked in zone!');
+								rejectDiff();
+							};
+							console.log('[AI Diff] ✅ Reject button handler attached');
+						}
 						
 						console.log('[AI Diff] ✅ Zone added with ID:', zoneId);
 						editorZones.push(zoneId);
@@ -330,21 +379,70 @@
 					const domNode = document.createElement('div');
 					domNode.className = 'ai-diff-zone';
 					domNode.style.width = '100%';
-					domNode.innerHTML = additions.map(text => `
+					
+					const linesHtml = additions.map(text => `
 						<div class="ai-diff-zone-line">
 							<span class="ai-diff-zone-marker">+</span>
 							<span class="ai-diff-zone-text">${escapeHtml(text)}</span>
 						</div>
 					`).join('');
 					
+					domNode.innerHTML = `
+						${linesHtml}
+						<div class="ai-diff-zone-actions">
+							<button class="ai-diff-zone-btn ai-diff-zone-accept" title="Apply changes" onclick="console.log('BUTTON CLICKED!'); return false;">
+								<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+									<polyline points="20 6 9 17 4 12"/>
+								</svg>
+								Apply
+							</button>
+							<button class="ai-diff-zone-btn ai-diff-zone-reject" title="Reject changes" onclick="console.log('REJECT CLICKED!'); return false;">
+								<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+									<line x1="18" y1="6" x2="6" y2="18"/>
+									<line x1="6" y1="6" x2="18" y2="18"/>
+								</svg>
+								Reject
+							</button>
+						</div>
+					`;
+					
 					console.log('[AI Diff] 📍 Adding zone after line', afterLine, 'with', additions.length, 'lines');
 					
 					const zoneId = changeAccessor.addZone({
 						afterLineNumber: parseInt(afterLine),
-						heightInPx: additions.length * 22, // 22px per line
+						heightInPx: additions.length * 24 + 40, // 24px per line + 40px for buttons
 						domNode: domNode,
 						suppressMouseDown: false
 					});
+					
+					// Attach button handlers immediately
+					const acceptBtn = domNode.querySelector('.ai-diff-zone-accept');
+					const rejectBtn = domNode.querySelector('.ai-diff-zone-reject');
+					
+					console.log('[AI Diff] 🔘 Attaching handlers to buttons:', {
+						acceptBtn: !!acceptBtn,
+						rejectBtn: !!rejectBtn
+					});
+					
+					if (acceptBtn) {
+						acceptBtn.onclick = (e) => {
+							e.preventDefault();
+							e.stopPropagation();
+							console.log('[AI Diff] 🟢 Accept clicked in zone!');
+							acceptDiff();
+						};
+						console.log('[AI Diff] ✅ Accept button handler attached');
+					}
+					
+					if (rejectBtn) {
+						rejectBtn.onclick = (e) => {
+							e.preventDefault();
+							e.stopPropagation();
+							console.log('[AI Diff] 🔴 Reject clicked in zone!');
+							rejectDiff();
+						};
+						console.log('[AI Diff] ✅ Reject button handler attached');
+					}
 					
 					console.log('[AI Diff] ✅ Zone added with ID:', zoneId);
 					editorZones.push(zoneId);
