@@ -4702,3 +4702,45 @@ cursor: grabbing !important;
 background: rgba(99, 102, 241, 0.1) !important;
 border: 2px dashed #6366f1 !important;
 }
+
+/* Highlighted item (right-click) - different from selected/active */
+.file-tree .item.highlighted {
+background: linear-gradient(90deg, rgba(251, 191, 36, 0.2), rgba(251, 191, 36, 0.1));
+border-left: 3px solid #fbbf24;
+padding-left: 5px;
+color: #fef3c7;
+font-weight: 500;
+box-shadow: 0 2px 8px rgba(251, 191, 36, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+animation: highlightPulse 0.3s ease-out;
+}
+
+body.theme-light .file-tree .item.highlighted {
+background: linear-gradient(90deg, rgba(251, 191, 36, 0.25), rgba(251, 191, 36, 0.15));
+border-left: 3px solid #f59e0b;
+color: #92400e;
+box-shadow: 0 2px 8px rgba(251, 191, 36, 0.15), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+}
+
+@keyframes highlightPulse {
+0% {
+transform: translateX(0);
+box-shadow: 0 0 0 rgba(251, 191, 36, 0);
+}
+50% {
+transform: translateX(4px);
+box-shadow: 0 4px 12px rgba(251, 191, 36, 0.4);
+}
+100% {
+transform: translateX(0);
+box-shadow: 0 2px 8px rgba(251, 191, 36, 0.2);
+}
+}
+
+/* Both selected and highlighted can coexist */
+.file-tree .item.selected.highlighted {
+background: linear-gradient(90deg, 
+rgba(99, 102, 241, 0.15), 
+rgba(251, 191, 36, 0.15));
+border-left: 3px solid;
+border-image: linear-gradient(180deg, #6366f1, #fbbf24) 1;
+}

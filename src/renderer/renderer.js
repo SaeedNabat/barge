@@ -2429,6 +2429,18 @@ document.addEventListener('DOMContentLoaded', () => {
 				detectEOL();
 				updateEditorEnabled();
 				saveSession();
+				
+				// Update file explorer active item
+				try {
+					const allTreeItems = document.querySelectorAll('.file-tree .item');
+					allTreeItems.forEach(item => {
+						if (item.dataset.path === path) {
+							item.classList.add('selected');
+						} else {
+							item.classList.remove('selected');
+						}
+					});
+				} catch (e) { console.error('Failed to update file tree selection', e); }
 			} catch (e) { console.error('activateTab failed', e); }
 		}
 
@@ -4782,6 +4794,11 @@ console.log('✨ Tab context menu document delegation enabled');
 		if (fileTreeContextMenu) {
 			fileTreeContextMenu.classList.remove('visible');
 		}
+		
+		// Remove highlight from all items when menu closes
+		const allItems = document.querySelectorAll('.file-tree .item');
+		allItems.forEach(item => item.classList.remove('highlighted'));
+		
 		fileTreeContextTarget = null;
 	}
 
@@ -4921,6 +4938,12 @@ console.log('✨ Tab context menu document delegation enabled');
 		const treeItem = e.target.closest('.file-tree .item');
 		if (treeItem && treeItem.dataset.path) {
 			e.preventDefault();
+			
+			// Highlight the right-clicked item (different from active/selected)
+			const allItems = document.querySelectorAll('.file-tree .item');
+			allItems.forEach(item => item.classList.remove('highlighted'));
+			treeItem.classList.add('highlighted');
+			
 			showFileTreeContextMenu(e, treeItem);
 		}
 	}, true);
